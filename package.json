@@ -1,0 +1,1 @@
+{"dependencies":{"ws":"^8.18.0"},"description":"PesanSuara — a code-switching Indonesian-English voice ordering hotline for small warung eateries, built on Twilio Conversation Relay","engines":{"node":">=18"},"license":"MIT","main":"server.js","name":"pesansuara","scripts":{"start":"node server.js","test":"node --test test/engine.test.js"},"type":"commonjs","version":"1.0.0"}
