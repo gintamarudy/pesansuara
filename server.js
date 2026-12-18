@@ -106,10 +106,43 @@ Object.entries(o.items).map(([n,q])=>q+'× '+n).join(', ')+' — Rp'+o.total.toL
 load();setInterval(load,4000);
 </script>`;
 
+// Browser voice rehearsal: same order engine as the Twilio call, for when the
+// carrier filters the PSTN call. Speech in/out runs on the phone browser
+// (Web Speech API, id-ID); turns go to /simulate. Not a Twilio call.
+const callPage = `<!doctype html><html lang="id"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1"><title>PesanSuara — Telepon</title>
+<style>body{font-family:system-ui;background:#111;color:#eee;max-width:560px;margin:0 auto;padding:1.2rem;text-align:center}
+button{font-size:1.3rem;padding:1.1rem 2rem;border-radius:999px;border:0;background:#ffb347;color:#111;cursor:pointer;width:100%}
+button:disabled{opacity:.45}#log{text-align:left;margin-top:1rem;line-height:1.55}.me{color:#8fd3ff}.bot{color:#ffb347}
+input{font-size:1rem;padding:.7rem;border-radius:8px;border:0;width:72%}#send{width:24%;font-size:1rem;padding:.7rem}</style></head>
+<body><h1>🍜 PesanSuara</h1><p>Tap tombol, lalu bilang:<br><b>“Hai, pesan dua nasi ayam, eh satu aja, tambah es teh”</b><br>Kalau ditanya konfirmasi, jawab <b>“ya betul”</b>.</p>
+<button id=talk>📞 Telepon PesanSuara</button><p id=status></p><div id=log></div>
+<p><input id=q placeholder="atau ketik pesanan di sini"> <button id=send>Kirim</button></p>
+<script>
+const sid='call-'+Math.random().toString(36).slice(2), log=document.getElementById('log'), st=document.getElementById('status');
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+function line(cls,who,text){const d=document.createElement('div');d.className=cls;d.textContent=who+text;log.appendChild(d);}
+function speak(text){try{const u=new SpeechSynthesisUtterance(text);u.lang='id-ID';speechSynthesis.cancel();speechSynthesis.speak(u);}catch(e){}}
+async function turn(text){line('me','🧑 ',text);st.textContent='…';
+ const r=await fetch('/simulate',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({session:sid,text})});
+ const j=await r.json();line('bot','🤖 ',j.reply);speak(j.reply);
+ st.textContent=j.done?'✅ Tiket '+(j.ticket||'')+' masuk dapur.':'Tap tombol lagi buat jawab.';}
+document.getElementById('send').onclick=()=>{const v=document.getElementById('q').value.trim();if(v)turn(v);};
+document.getElementById('talk').onclick=()=>{
+ if(!SR){st.textContent='Browser ini nggak dukung suara — ketik saja di bawah.';return;}
+ const rec=new SR();rec.lang='id-ID';rec.interimResults=false;
+ st.textContent='🎙️ Mendengarkan… bicara sekarang';
+ rec.onresult=e=>turn(e.results[0][0].transcript);
+ rec.onerror=e=>{st.textContent='Mic gagal ('+e.error+') — izinkan mic, atau ketik di bawah.';};
+ rec.onend=()=>{if(st.textContent.startsWith('🎙️'))st.textContent='Nggak kedengaran — tap lagi.';};
+ rec.start();};
+</script></body></html>`;
+
 const server = http.createServer((req, res) => {
   const readBody = cb => { let b = ''; req.on('data', c => b += c); req.on('end', () => cb(b)); };
   if (req.url === '/health') { res.end(JSON.stringify({ ok: true, orders: orders.length })); }
   else if (req.url === '/' ) { res.writeHead(200, { 'Content-Type': 'text/html' }); res.end(dashboard); }
+  else if (req.url === '/call') { res.writeHead(200, { 'Content-Type': 'text/html' }); res.end(callPage); }
   else if (req.url === '/api/orders') { res.writeHead(200, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(orders)); }
   else if (req.url === '/twiml' && req.method === 'POST') readBody(b => {
     const params = Object.fromEntries(new URLSearchParams(b));

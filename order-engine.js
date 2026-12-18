@@ -72,6 +72,21 @@ function handleUtterance(session, raw) {
     if (correction && session.cart[name] !== undefined) session.cart[name] = qty; // change of mind replaces
     else session.cart[name] = (session.cart[name] || 0) + qty;
   }
+  // Bare correction: "dua nasi ayam, eh satu aja, tambah es teh" — the new
+  // quantity has no item after it, so it replaces the last item mentioned
+  // before the correction marker.
+  const marker = text.match(/\b(eh|actually|wait|ganti|instead|jadi)\b/);
+  if (marker && items.length) {
+    const tail = text.slice(marker.index + marker[0].length).split(/\b(tambah|add|plus|dan|and)\b/)[0];
+    const bareQty = tail.match(/\b(satu|dua|tiga|empat|lima|enam|one|two|three|four|five|six|\d+)\s*(aja|saja|only)?\b/);
+    const tailHasItem = findItems(tail).length > 0;
+    const before = items.filter(i => i.pos < marker.index);
+    if (bareQty && !tailHasItem && before.length) {
+      const name = before[before.length - 1].name;
+      const qty = NUM[bareQty[1]] || parseInt(bareQty[1], 10);
+      if (MENU[name].stock > 0) session.cart[name] = Math.min(qty, MENU[name].stock);
+    }
+  }
   if (!items.length) {
     return { reply: 'Maaf, saya belum paham. Sebutkan menu, misalnya: dua nasi ayam dan satu es teh.', done: false };
   }

@@ -8,6 +8,12 @@ test('change of mind replaces, code-switching works', () => {
   assert.deepStrictEqual(s.cart, { 'nasi ayam': 1, 'es teh': 1 });
   assert.match(r.reply, /Rp20\.000/);
 });
+test('bare correction replaces last item (demo script)', () => {
+  const s = e.newSession();
+  const r = e.handleUtterance(s, 'Hai, pesan dua nasi ayam, eh satu aja, tambah es teh');
+  assert.deepStrictEqual(s.cart, { 'nasi ayam': 1, 'es teh': 1 });
+  assert.match(r.reply, /Rp20\.000/);
+});
 test('out of stock is refused politely', () => {
   const s = e.newSession();
   const r = e.handleUtterance(s, 'one kopi and nasi telur');
